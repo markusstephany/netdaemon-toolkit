@@ -29,8 +29,8 @@ GENERATED_REL = "apps/Generated/HomeAssistantGenerated.cs"
 CODEGEN_TIMEOUT = 180
 
 # Bundled NetDaemon apps (reload listener, status heartbeat, codegen runner, rebuild runner) get
-# installed into this folder, relative to the configured directory, if missing — see
-# netdaemon_apps/ and _ensure_toolkit_apps() in __init__.py. Toolkit.csproj/ToolkitInitializer.cs
+# installed into this folder, relative to the configured directory, and replaced on update unless
+# customized — see netdaemon_apps/ and app_files.py. Toolkit.csproj/ToolkitInitializer.cs
 # are along for the same ride even though NetDaemon's own source-deploy compiler ignores the
 # .csproj and never calls the initializer — RebuildApp needs both reachable from *inside* the
 # NetDaemon container (which only ever sees this directory, not this HACS package's own files) to
@@ -44,6 +44,18 @@ TOOLKIT_APPS_FILES = (
     "ToolkitInitializer.cs",
     "Toolkit.csproj",
 )
+# What the toolkit last wrote into each directory's apps/_toolkit, as sha256 per file. Kept in
+# HA's own storage, not next to the files: NetDaemon loads every *.json under /data as config.
+APP_FILES_STORE_KEY = f"{DOMAIN}.app_files"
+APP_FILES_STORE_VERSION = 1
+CUSTOMIZED_ISSUE_ID = "toolkit_apps_customized"
+# After an update, wait this long for NetDaemon to reconnect before giving up, then this long
+# for RebuildApp/ControlApp to subscribe once the heartbeat is back.
+APPLY_HEARTBEAT_TIMEOUT = 600
+APPLY_SUBSCRIBE_GRACE = 15
+
+STATUS_REL = ".nd_status.json"
+RELOAD_EVENT = "netdaemon_toolkit_reload"
 
 # Compiled-build support: lets the SAME apps/ tree used for source-deploy also be built as a real,
 # full-SDK-compiled NetDaemon host (full NuGet access, no narrow-compiler workarounds) -- see

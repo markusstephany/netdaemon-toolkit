@@ -24,5 +24,18 @@
       "already_configured": "NetDaemon Toolkit is already set up.",
       "reconfigure_successful": "Reconfiguration finished successfully."
     }
+  },
+  "issues": {
+    "toolkit_apps_customized": {
+      "title": "Customized NetDaemon Toolkit apps were not updated",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Overwrite customized toolkit apps?",
+            "description": "These files in `{directory}` were changed by hand, so the update left them as they are: {files}.\n\nSubmit to replace them with the version bundled with this toolkit release. Each current file is kept next to it as `<name>.bak`. NetDaemon is then rebuilt (or reloaded in source-deploy mode) automatically.\n\nIf you want to keep your changes, ignore this issue instead."
+          }
+        }
+      }
+    }
   }
 }

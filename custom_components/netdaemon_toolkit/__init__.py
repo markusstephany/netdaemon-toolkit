@@ -30,10 +30,9 @@ from .const import (
     PANEL_URL,
     SOURCE_HOST_ASSEMBLY,
     STATIC_URL,
-    TOOLKIT_APPS_FILES,
-    TOOLKIT_APPS_REL,
     WEBCOMPONENT,
 )
+from .app_files import async_apply_when_connected, async_sync_app_files
 from .websocket import async_register_websocket_commands
 from .webhook_relay import (
     async_register_webhook_relays,
@@ -75,30 +74,6 @@ def _first_restart_notification_text(hass: HomeAssistant, directory: str) -> tup
     return strings["title"], strings["message"].format(directory=directory)
 
 
-async def _ensure_toolkit_apps(hass: HomeAssistant, directory: str) -> bool:
-    """Write the bundled reload/status apps into the configured directory,
-    but only the ones missing — never touch files the user already has
-    (e.g. because they customized them). Returns True if any file was
-    actually created, i.e. this looks like a first-time setup for this
-    directory."""
-    src_dir = Path(__file__).parent / "netdaemon_apps"
-    dst_dir = Path(directory) / TOOLKIT_APPS_REL
-
-    def _do() -> bool:
-        created = False
-        for name in TOOLKIT_APPS_FILES:
-            dst = dst_dir / name
-            if dst.exists():
-                continue
-            dst_dir.mkdir(parents=True, exist_ok=True)
-            dst.write_text((src_dir / name).read_text(encoding="utf-8"), encoding="utf-8")
-            _LOGGER.info("Installed missing NetDaemon app %s into %s", name, dst_dir)
-            created = True
-        return created
-
-    return await hass.async_add_executor_job(_do)
-
-
 async def _ensure_generated_placeholder(hass: HomeAssistant, directory: str) -> None:
     """Create an empty generated-entities file at the historical fixed location if none exists
     ANYWHERE yet under apps/, so the panel's regenerate button (attached to that file in the
@@ -128,7 +103,7 @@ async def _ensure_generated_placeholder(hass: HomeAssistant, directory: str) -> 
 
 async def _ensure_active_assembly_symlink(hass: HomeAssistant, directory: str) -> None:
     """Create the ActiveAssemblyPath symlink (pointing at the vendor's own source-deploy host)
-    if it doesn't exist yet -- idempotent, same "only if missing" idiom as _ensure_toolkit_apps.
+    if it doesn't exist yet -- idempotent, "only if missing".
 
     This has to happen long before anyone ever points NetDaemon__ApplicationAssembly at it: the
     netdaemon6 image's run script execs that path directly once the env var is set, with no
@@ -178,17 +153,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     store["config"] = dict(entry.data)
 
     directory = entry.data.get(CONF_DIRECTORY, DEFAULT_DIRECTORY)
-    first_install = await _ensure_toolkit_apps(hass, directory)
+    app_files = await async_sync_app_files(hass, directory)
     await _ensure_generated_placeholder(hass, directory)
     await _ensure_active_assembly_symlink(hass, directory)
 
-    if first_install:
+    if app_files.first_install:
         title, message = _first_restart_notification_text(hass, directory)
         persistent_notification.async_create(
             hass,
             message,
             title=title,
             notification_id="netdaemon_toolkit_first_restart",
+        )
+    elif app_files.created or app_files.updated:
+        entry.async_create_background_task(
+            hass, async_apply_when_connected(hass, directory), "netdaemon_toolkit_apply_app_files"
         )
 
     # Serve the frontend and register the WebSocket commands once per HA start.

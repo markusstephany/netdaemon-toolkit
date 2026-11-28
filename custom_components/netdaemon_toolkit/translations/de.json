@@ -24,5 +24,18 @@
       "already_configured": "NetDaemon Toolkit ist bereits eingerichtet.",
       "reconfigure_successful": "Neukonfiguration erfolgreich abgeschlossen."
     }
+  },
+  "issues": {
+    "toolkit_apps_customized": {
+      "title": "Angepasste NetDaemon-Toolkit-Apps wurden nicht aktualisiert",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Angepasste Toolkit-Apps überschreiben?",
+            "description": "Diese Dateien in `{directory}` wurden von Hand geändert, deshalb hat das Update sie so gelassen: {files}.\n\nAbsenden ersetzt sie durch die Fassung aus diesem Toolkit-Release. Die jetzige Datei bleibt jeweils daneben als `<name>.bak` erhalten. Danach wird NetDaemon automatisch neu gebaut (im Source-Deploy-Modus neu geladen).\n\nWenn du deine Änderungen behalten willst, ignoriere diese Meldung stattdessen."
+          }
+        }
+      }
+    }
   }
 }

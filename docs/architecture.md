@@ -37,7 +37,8 @@ setting it up first. A few things worth knowing if you're setting that up:
 A handful of tiny NetDaemon apps that the panel talks to, separate from the
 HA integration because they run inside NetDaemon itself, not inside HA. The
 integration writes them into `apps/_toolkit/` under your configured
-directory the first time it sets up (skipped if the files already exist):
+directory when it sets up, and keeps them current across updates (see
+[Updating the bundled apps](#updating-the-bundled-apps) below):
 
 - **ControlApp** — listens for the `netdaemon_toolkit_reload` HA event (fired
   by the panel's reload button) and exits the process; the container
@@ -48,7 +49,9 @@ directory the first time it sets up (skipped if the files already exist):
   and the panel's status turns red.
 - **CodegenApp** — listens for the `netdaemon_toolkit_codegen` HA event
   (fired by the panel's regenerate-entities button), installs and runs
-  `nd-codegen` as a plain subprocess of itself (no Docker access needed —
+  `nd-codegen` in the same version as the `NetDaemon.HassModel` it runs
+  against (newer generators can emit code the older package doesn't
+  compile with) as a plain subprocess of itself (no Docker access needed —
   it already has everything it needs: `dotnet`, network access, and its own
   `HomeAssistant__*` connection env vars), and writes the outcome to a
   result file the panel polls for. Regenerates whichever
@@ -76,8 +79,7 @@ else in the apps folder. Inside the panel itself, `apps/_toolkit/` shows up
 in the tree (not hidden) but read-only — writes, renames, and deletes
 against anything in that folder are rejected by the WebSocket API, not just
 hidden behind a disabled button, so this holds even for a hand-crafted
-WebSocket call. The integration only ever writes these files if they're
-missing, so they're never overwritten across setups.
+WebSocket call.
 
 **On a brand-new setup, none of this is running yet.** The integration
 writes these files to disk during `async_setup_entry`, but NetDaemon doesn't
@@ -88,6 +90,37 @@ to do it, and `ControlApp` isn't running yet to hear that request. Every
 restart after that first one can go through the panel as normal. The
 integration detects this case (it just created a missing app) and raises a
 persistent notification in Home Assistant as a reminder.
+
+### Updating the bundled apps
+
+On every setup (so on every HA start, including the one after a HACS
+update) the integration compares each file in `apps/_toolkit/` with the
+version it bundles:
+
+- **missing** → written.
+- **unchanged since the toolkit wrote it** → replaced by the bundled
+  version. "Unchanged" means its sha256 matches what the toolkit last wrote
+  there (kept in HA's own storage, `.storage/netdaemon_toolkit.app_files`,
+  not next to the files: NetDaemon loads every `*.json` under its data
+  folder as configuration) or any version the toolkit ever shipped
+  (`legacy_app_hashes.json`, for installs from before the toolkit
+  remembered what it wrote).
+- **anything else** → counts as customized and is left alone. A fixable
+  repair issue lists these files; confirming it replaces them and keeps
+  each old file as `<name>.bak`.
+
+Whenever files were replaced (or the repair issue was confirmed), the
+integration waits for NetDaemon to come back after the HA restart (the
+StatusApp heartbeat is newer than the setup), gives the apps a few seconds
+to subscribe, then fires `netdaemon_toolkit_rebuild` in compiled mode or
+`netdaemon_toolkit_reload` in source-deploy mode. A missing heartbeat after
+10 minutes or a failed rebuild raises a persistent notification instead.
+
+`Toolkit.csproj` deliberately references the oldest NetDaemon version the
+bundled apps need, not the newest: in a compiled build it sits under your
+own `Service.csproj`, and NuGet resolves the higher of the two versions. A
+higher version here would make every build on an older NetDaemon fail with
+NU1605 (package downgrade).
 
 ## Compiled builds (optional)
 

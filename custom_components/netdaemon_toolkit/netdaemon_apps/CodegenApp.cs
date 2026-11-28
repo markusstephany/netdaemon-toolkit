@@ -18,7 +18,7 @@ namespace HaNetDaemon.Apps.Toolkit;
 /// Regenerates the typed Home Assistant entities by running nd-codegen as a
 /// plain subprocess of this already-running process — no Docker access
 /// needed. Installs the tool fresh into a throwaway temp dir each run (mirrors
-/// the previous throwaway-container behavior) and runs it from an empty
+/// the previous throwaway-container behavior), pinned to the NetDaemon version this process runs, and runs it from an empty
 /// working directory, since nd-codegen otherwise scans its cwd recursively
 /// for .csproj files and hangs on the big /data volume. Uses this process's
 /// own HomeAssistant__* env vars — the same ones NetDaemon itself connects
@@ -96,10 +96,10 @@ public class CodegenApp
             var (outPath, ns) = ResolveTarget();
             Directory.CreateDirectory(Path.GetDirectoryName(outPath)!);
 
-            var install = await ReflectedProcess.RunAsync(
-                "dotnet",
-                new[] { "tool", "install", "NetDaemon.HassModel.CodeGen", "--tool-path", toolPath },
-                workDir, TimeoutSeconds);
+            var installArgs = new[] { "tool", "install", "NetDaemon.HassModel.CodeGen", "--tool-path", toolPath };
+            if (RunningNetDaemonVersion() is { } version)
+                installArgs = installArgs.Concat(new[] { "--version", version }).ToArray();
+            var install = await ReflectedProcess.RunAsync("dotnet", installArgs, workDir, TimeoutSeconds);
             if (!install.ok)
             {
                 WriteResult(new { success = false, reason = "nd-codegen-Installation fehlgeschlagen.", logs = install.log, ts = Now() });
@@ -131,6 +131,11 @@ public class CodegenApp
             Interlocked.Exchange(ref _running, 0);
         }
     }
+
+    // The generated code has to match the NetDaemon.HassModel the apps are built against, not
+    // whatever nd-codegen is newest on NuGet. That is the one loaded in this very process.
+    private static string? RunningNetDaemonVersion() =>
+        typeof(IHaContext).Assembly.GetName().Version is { } v ? v.ToString(3) : null;
 
     // Regenerates the SAME file this setup already has, wherever it actually lives, instead of
     // assuming the historical fixed apps/Generated/ location -- same "detect, don't assume"

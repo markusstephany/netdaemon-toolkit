@@ -61,16 +61,22 @@ without opening an IDE.
    the add-on, however you manage it — not from inside the panel). The
    integration writes a handful of small NetDaemon-side files (reload/status/
    codegen/rebuild apps, plus two files only used by compiled builds — see
-   below) into `apps/_toolkit/` under your configured directory on setup —
-   but only the ones missing, so it never overwrites files you've
-   customized. This first restart is what gets these apps running in the
-   first place; the panel's own reload button won't do anything yet, since
-   it works by asking `ControlApp` to restart NetDaemon, and `ControlApp`
-   isn't running until after this restart. Every restart after this first
-   one can go through the panel. (Home Assistant will also show a
-   persistent notification as a reminder whenever this applies — including
-   on an update that adds new files here, like the one to enable compiled
-   builds.)
+   below) into `apps/_toolkit/` under your configured directory on setup.
+   This first restart is what gets these apps running in the first place;
+   the panel's own reload button won't do anything yet, since it works by
+   asking `ControlApp` to restart NetDaemon, and `ControlApp` isn't running
+   until after this restart. Every restart after this first one can go
+   through the panel. (Home Assistant also shows a persistent notification
+   as a reminder.)
+
+### Updates
+
+When a toolkit update ships new versions of these files, the integration
+replaces the ones you haven't changed and then rebuilds NetDaemon (or
+reloads it, in source-deploy mode) as soon as NetDaemon is connected again.
+You don't need to do anything. A file you did change is left alone, and a
+repair issue under *Settings → System → Repairs* offers to replace it, with
+your version kept next to it as `<name>.bak`.
 
 ## Configuration
 
