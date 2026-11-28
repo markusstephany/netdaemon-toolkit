@@ -11,9 +11,11 @@ least for initial setup; [Compiled builds](#compiled-builds-optional) below
 is an optional step past this mode's trade-offs, not a replacement for
 setting it up first. A few things worth knowing if you're setting that up:
 
-- Set `NetDaemon__AppSource=/path/to/apps` (env var) instead of pointing
-  NetDaemon at a built app. This switches it to compile your `.cs` files
-  in-memory (Roslyn) at startup.
+- Leave `NetDaemon__ApplicationAssembly` unset. Without it NetDaemon
+  compiles your `.cs` files in-memory (Roslyn) at startup, taking every
+  `.cs` file it finds recursively under `NetDaemon__ApplicationConfigurationFolder`
+  (`/data` in the official image). There is no separate setting for the
+  apps folder; `NetDaemon__AppSource` doesn't exist in V6 and is ignored.
 - **No custom NuGet packages** — source-deploy only has access to whatever's
   already in the base image, there's no `dotnet restore` step. NetDaemon's
   own docs call this mode "not recommended for production" for that reason;
